@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
-
-// Importe tes autres pages ici
-import 'register_screen.dart';
 import 'home_screen.dart';
-import 'admin_screen.dart'; // N'oublie pas de créer ce fichier
+import 'admin_screen.dart';
+import 'register_screen.dart';
+import 'forgot_password_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -15,12 +14,12 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _emailController = TextEditingController();
-  final _passwordController = TextEditingController();
+  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
   bool _isLoading = false;
+  bool _isObscure = true;
 
   Future<void> _login() async {
-    // 1. Validation locale
     if (_emailController.text.isEmpty || _passwordController.text.isEmpty) {
       _showSnackBar("Veuillez remplir tous les champs", Colors.orange);
       return;
@@ -29,123 +28,152 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _isLoading = true);
 
     try {
-      // 2. Appel API (Vérifie bien que ton IP est toujours 10.151.54.5)
+      // Remplacez par votre IP locale (ex: 192.168.1.X ou 10.0.2.2 pour émulateur)
       final response = await http.post(
-        Uri.parse("http://10.151.54.5/taf/login.php"),
+        Uri.parse("http://10.151.53.123/taf/login.php"),
         body: {
           "email": _emailController.text.trim(),
           "password": _passwordController.text,
         },
       ).timeout(const Duration(seconds: 10));
 
-      // Debug console pour voir la réponse PHP
-      print("Réponse serveur : ${response.body}");
-
-      if (response.statusCode == 200) {
+      // On vérifie si la réponse commence par '{' pour éviter l'erreur de format HTML
+      if (response.body.startsWith('{')) {
         final data = json.decode(response.body);
 
         if (data['status'] == "success") {
-          if (!mounted) return;
+          // Correction de l'erreur Null : on force une valeur par défaut
+          String role = data['role']?.toString() ?? 'client';
+          String email = _emailController.text.trim();
 
-          String userEmail = _emailController.text.trim().toLowerCase();
-
-          // 3. LOGIQUE DE REDIRECTION ADMIN vs CLIENT
-          if (userEmail == "mbayeseckmbaye84@gmail.com") {
-            _showSnackBar("Bienvenue Admin !", Colors.blue);
+          // Redirection intelligente
+          if (role == "admin" || email == "mbayeseckmbaye84@gmail.com") {
             Navigator.pushReplacement(
               context,
               MaterialPageRoute(builder: (context) => const AdminScreen()),
             );
           } else {
-            _showSnackBar("Connexion réussie", Colors.green);
             Navigator.pushReplacement(
               context,
-              MaterialPageRoute(builder: (context) => const HomeScreen()),
+              MaterialPageRoute(builder: (context) => HomeScreen(userEmail: email)),
             );
           }
         } else {
           _showSnackBar(data['message'], Colors.red);
         }
       } else {
-        _showSnackBar("Erreur serveur : ${response.statusCode}", Colors.red);
+        _showSnackBar("Erreur technique : Le serveur a renvoyé un mauvais format.", Colors.red);
       }
     } catch (e) {
-      print("Erreur fatale : $e");
-      _showSnackBar("Impossible de contacter le serveur", Colors.red);
+      _showSnackBar("Erreur de connexion : Vérifiez votre serveur", Colors.red);
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      setState(() => _isLoading = false);
     }
   }
 
-  // Fonction utilitaire pour afficher les messages
-  void _showSnackBar(String message, Color color) {
+  void _showSnackBar(String msg, Color color) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: color),
+      SnackBar(content: Text(msg), backgroundColor: color, duration: const Duration(seconds: 3)),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(title: const Text("Connexion E-Store"), centerTitle: true),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(25.0),
+      body: Container(
+        width: double.infinity,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            colors: [Colors.orange[900]!, Colors.orange[800]!, Colors.orange[400]!],
+          ),
+        ),
         child: Column(
           children: [
-            const SizedBox(height: 40),
-            const Icon(Icons.shopping_cart, size: 100, color: Colors.blue),
-            const SizedBox(height: 40),
-
-            // Champ Email
-            TextField(
-              controller: _emailController,
-              keyboardType: TextInputType.emailAddress,
-              decoration: const InputDecoration(
-                labelText: "Email",
-                prefixIcon: Icon(Icons.email),
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 20),
-
-            // Champ Mot de passe
-            TextField(
-              controller: _passwordController,
-              obscureText: true,
-              decoration: const InputDecoration(
-                labelText: "Mot de passe",
-                prefixIcon: Icon(Icons.lock),
-                border: OutlineInputBorder(),
-              ),
-            ),
+            const SizedBox(height: 80),
+            const Icon(Icons.shopping_bag, size: 80, color: Colors.white),
+            const Text("E-STORE", style: TextStyle(color: Colors.white, fontSize: 35, fontWeight: FontWeight.bold)),
             const SizedBox(height: 30),
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.all(30),
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.only(topLeft: Radius.circular(60), topRight: Radius.circular(60)),
+                ),
+                child: SingleChildScrollView(
+                  child: Column(
+                    children: [
+                      const SizedBox(height: 40),
+                      _buildInput(_emailController, "Email", Icons.email_outlined, false),
+                      const SizedBox(height: 20),
+                      _buildInput(_passwordController, "Mot de passe", Icons.lock_outline, true),
 
-            // Bouton de connexion
-            _isLoading
-                ? const CircularProgressIndicator()
-                : ElevatedButton(
-              onPressed: _login,
-              style: ElevatedButton.styleFrom(
-                minimumSize: const Size(double.infinity, 55),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const ForgotPasswordScreen())),
+                          child: const Text("Mot de passe oublié ?", style: TextStyle(color: Colors.grey)),
+                        ),
+                      ),
+
+                      const SizedBox(height: 40),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 55,
+                        child: ElevatedButton(
+                          onPressed: _isLoading ? null : _login,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.orange[900],
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(50)),
+                          ),
+                          child: _isLoading
+                              ? const CircularProgressIndicator(color: Colors.white)
+                              : const Text("SE CONNECTER", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                        ),
+                      ),
+
+                      const SizedBox(height: 50),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Text("Nouveau ici ? "),
+                          GestureDetector(
+                            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const RegisterScreen())),
+                            child: Text("S'inscrire", style: TextStyle(color: Colors.orange[900], fontWeight: FontWeight.bold)),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
               ),
-              child: const Text("SE CONNECTER", style: TextStyle(fontSize: 18)),
-            ),
-
-            const SizedBox(height: 20),
-
-            // Lien vers inscription
-            TextButton(
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (context) => const RegisterScreen()),
-                );
-              },
-              child: const Text("Nouveau ici ? Créez un compte"),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInput(TextEditingController controller, String hint, IconData icon, bool isPass) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 15, offset: const Offset(0, 10))],
+      ),
+      child: TextField(
+        controller: controller,
+        obscureText: isPass ? _isObscure : false,
+        decoration: InputDecoration(
+          hintText: hint,
+          prefixIcon: Icon(icon, color: Colors.orange[900]),
+          suffixIcon: isPass ? IconButton(
+            icon: Icon(_isObscure ? Icons.visibility_off : Icons.visibility),
+            onPressed: () => setState(() => _isObscure = !_isObscure),
+          ) : null,
+          border: InputBorder.none,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
         ),
       ),
     );

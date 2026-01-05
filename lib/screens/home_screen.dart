@@ -3,10 +3,12 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 import '../data/cart_manager.dart';
 import 'cart_screen.dart';
+import 'profile_screen.dart';
 import 'login_screen.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  final String userEmail;
+  const HomeScreen({super.key, this.userEmail = "Client"});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -15,6 +17,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   List<dynamic> _products = [];
   bool _isLoading = true;
+  final String _apiUrl = "http://10.151.53.123/taf/get_products.php";
 
   @override
   void initState() {
@@ -23,161 +26,146 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _fetchProducts() async {
-    if (!mounted) return;
-    setState(() => _isLoading = true);
-
     try {
-      // Nettoyage préventif de la liste pour éviter tout doublon visuel
-      _products.clear();
-
-      final response = await http.get(
-        Uri.parse("http://10.151.54.5/taf/get_products.php"),
-      ).timeout(const Duration(seconds: 10));
-
+      final response = await http.get(Uri.parse(_apiUrl));
       if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-
         setState(() {
-          if (data is List) {
-            _products = data;
-          }
+          _products = json.decode(response.body);
           _isLoading = false;
         });
-      } else {
-        throw Exception("Erreur serveur : ${response.statusCode}");
       }
     } catch (e) {
-      debugPrint("Erreur de récupération : $e");
-      if (mounted) {
-        setState(() => _isLoading = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Impossible de charger les produits")),
-        );
-      }
+      setState(() => _isLoading = false);
     }
+  }
+
+  // --- LOGIQUE DE DÉCONNEXION ---
+  void _logout(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text("Déconnexion"),
+        content: const Text("Voulez-vous vraiment quitter l'application ?"),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text("Annuler"),
+          ),
+          TextButton(
+            onPressed: () {
+              CartManager.clearCart(); // On vide le panier par sécurité
+              // Redirection vers Login en effaçant toutes les pages précédentes
+              Navigator.pushAndRemoveUntil(
+                context,
+                MaterialPageRoute(builder: (context) => const LoginScreen()),
+                    (route) => false,
+              );
+            },
+            child: const Text("Oui, me déconnecter", style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.grey[100],
       appBar: AppBar(
-        title: const Text("Boutique Africaine"),
+        title: const Text("E-STORE", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
         backgroundColor: Colors.orange[800],
-        elevation: 0,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.shopping_cart),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const CartScreen()),
-            ),
-          ),
-        ],
+        actions: [_buildCartIcon()],
       ),
       drawer: _buildDrawer(context),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator(color: Colors.orange))
-          : RefreshIndicator(
-        onRefresh: _fetchProducts,
-        color: Colors.orange,
-        child: _products.isEmpty
-            ? _buildEmptyState()
-            : GridView.builder(
-          padding: const EdgeInsets.all(12),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            childAspectRatio: 0.68, // Légèrement ajusté pour le texte
-            mainAxisSpacing: 12,
-            crossAxisSpacing: 12,
+          : Column(
+        children: [
+          _buildHeader(),
+          Expanded(
+            child: _products.isEmpty
+                ? const Center(child: Text("Aucun produit disponible"))
+                : GridView.builder(
+              padding: const EdgeInsets.all(12),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                childAspectRatio: 0.72,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+              ),
+              itemCount: _products.length,
+              itemBuilder: (context, index) => _productCard(_products[index]),
+            ),
           ),
-          itemCount: _products.length,
-          itemBuilder: (context, index) {
-            final product = _products[index];
-            return _buildProductCard(product);
-          },
+        ],
+      ),
+    );
+  }
+
+  // --- WIDGETS ---
+
+  Widget _buildCartIcon() {
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        IconButton(
+          icon: const Icon(Icons.shopping_cart, color: Colors.white),
+          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const CartScreen())).then((_) => setState(() {})),
+        ),
+        if (CartManager.getCartItems().isNotEmpty)
+          Positioned(
+            right: 8,
+            top: 8,
+            child: Container(
+              padding: const EdgeInsets.all(2),
+              decoration: BoxDecoration(color: Colors.red, borderRadius: BorderRadius.circular(10)),
+              constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+              child: Text('${CartManager.getCartItems().length}', style: const TextStyle(color: Colors.white, fontSize: 10)),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildHeader() {
+    return Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(color: Colors.orange[800], borderRadius: const BorderRadius.only(bottomLeft: Radius.circular(30), bottomRight: Radius.circular(30))),
+      child: TextField(
+        decoration: InputDecoration(
+          hintText: "Rechercher...",
+          prefixIcon: const Icon(Icons.search),
+          filled: true,
+          fillColor: Colors.white,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: BorderSide.none),
         ),
       ),
     );
   }
 
-  Widget _buildProductCard(dynamic product) {
+  Widget _productCard(dynamic p) {
     return Card(
-      elevation: 4,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-      clipBehavior: Clip.antiAlias,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Image.network(
-              product['image_url'] ?? '',
-              width: double.infinity,
-              fit: BoxFit.cover,
-              // Optimisation pour le rendu Web/Edge
-              cacheWidth: 400,
-              errorBuilder: (context, error, stackTrace) {
-                return Container(
-                  width: double.infinity,
-                  color: Colors.grey[200],
-                  child: const Icon(Icons.broken_image, size: 40, color: Colors.grey),
-                );
-              },
-            ),
-          ),
+          Expanded(child: ClipRRect(borderRadius: const BorderRadius.vertical(top: Radius.circular(15)), child: Image.network(p['image_url'] ?? '', fit: BoxFit.cover, width: double.infinity))),
           Padding(
-            padding: const EdgeInsets.all(10.0),
+            padding: const EdgeInsets.all(8.0),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  product['name'] ?? 'Produit sans nom',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  "${product['price']} F CFA",
-                  style: const TextStyle(color: Colors.green, fontWeight: FontWeight.bold, fontSize: 13),
-                ),
-                const SizedBox(height: 10),
+                Text(p['name'] ?? '', style: const TextStyle(fontWeight: FontWeight.bold), maxLines: 1),
+                Text("${p['price']} F CFA", style: TextStyle(color: Colors.orange[900], fontWeight: FontWeight.bold)),
                 ElevatedButton(
                   onPressed: () {
-                    CartManager.addToCart(product);
-                    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text("${product['name']} ajouté au panier"),
-                        duration: const Duration(seconds: 1),
-                        backgroundColor: Colors.orange[800],
-                      ),
-                    );
+                    setState(() => CartManager.addToCart(p));
                   },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.orange[800],
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size(double.infinity, 36),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  ),
-                  child: const Text("Ajouter", style: TextStyle(fontSize: 12)),
-                ),
+                  style: ElevatedButton.styleFrom(backgroundColor: Colors.orange[800]),
+                  child: const Text("Ajouter", style: TextStyle(color: Colors.white)),
+                )
               ],
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildEmptyState() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(Icons.inventory_2_outlined, size: 60, color: Colors.grey),
-          const SizedBox(height: 10),
-          const Text("Aucun produit disponible pour le moment"),
-          TextButton(onPressed: _fetchProducts, child: const Text("Réessayer"))
+          )
         ],
       ),
     );
@@ -185,40 +173,35 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildDrawer(BuildContext context) {
     return Drawer(
-      child: ListView(
-        padding: EdgeInsets.zero,
+      child: Column(
         children: [
-          DrawerHeader(
+          UserAccountsDrawerHeader(
             decoration: BoxDecoration(color: Colors.orange[800]),
-            child: const Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.person_pin, size: 60, color: Colors.white),
-                SizedBox(height: 10),
-                Text("Bienvenue sur E-Taf", style: TextStyle(color: Colors.white, fontSize: 20)),
-              ],
-            ),
+            accountName: const Text("Client E-STORE"),
+            accountEmail: Text(widget.userEmail),
+            currentAccountPicture: const CircleAvatar(backgroundColor: Colors.white, child: Icon(Icons.person, color: Colors.orange, size: 40)),
           ),
+          ListTile(leading: const Icon(Icons.home), title: const Text("Accueil"), onTap: () => Navigator.pop(context)),
           ListTile(
-            leading: const Icon(Icons.home),
-            title: const Text("Accueil"),
-            onTap: () => Navigator.pop(context),
+            leading: const Icon(Icons.person_outline),
+            title: const Text("Mon Profil"),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(context, MaterialPageRoute(builder: (context) => ProfileScreen(email: widget.userEmail)));
+            },
           ),
-          ListTile(
-            leading: const Icon(Icons.shopping_cart),
-            title: const Text("Mon Panier"),
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CartScreen())),
-          ),
+          ListTile(leading: const Icon(Icons.shopping_bag_outlined), title: const Text("Mon Panier"), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const CartScreen()))),
+
+          const Spacer(), // Pousse le bouton de déconnexion vers le bas
           const Divider(),
+
+          // BOUTON DECONNEXION
           ListTile(
             leading: const Icon(Icons.logout, color: Colors.red),
-            title: const Text("Se déconnecter", style: TextStyle(color: Colors.red)),
-            onTap: () => Navigator.pushAndRemoveUntil(
-              context,
-              MaterialPageRoute(builder: (_) => const LoginScreen()),
-                  (route) => false,
-            ),
+            title: const Text("DÉCONNEXION", style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+            onTap: () => _logout(context),
           ),
+          const SizedBox(height: 20),
         ],
       ),
     );

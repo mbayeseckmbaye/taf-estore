@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'dart:io';
-import 'package:flutter/foundation.dart'; // INDISPENSABLE pour kIsWeb
+import 'package:flutter/foundation.dart'; // Nécessaire pour kIsWeb
 import 'package:image_picker/image_picker.dart';
 
 class AddProductScreen extends StatefulWidget {
@@ -17,25 +17,27 @@ class _AddProductScreenState extends State<AddProductScreen> {
   final _priceController = TextEditingController();
   final _descController = TextEditingController();
 
-  File? _imageFile;          // Utilisé pour Android/iOS
-  Uint8List? _webImage;     // Utilisé pour le Web
-
+  File? _imageFile;          // Pour Mobile (Android/iOS)
+  Uint8List? _webImage;      // Pour le Web (Ordinateur)
   final ImagePicker _picker = ImagePicker();
   bool _isLoading = false;
 
+  // --- TA NOUVELLE IP ---
+  final String _serverIp = "10.151.53.123";
+
+  // Fonction qui ouvre l'explorateur de fichiers de ton ordinateur
   Future<void> _pickImage() async {
-    final XFile? selected = await _picker.pickImage(source: ImageSource.gallery);
+    final XFile? selected = await _picker.pickImage(
+      source: ImageSource.gallery, // Ouvre les dossiers de la machine
+    );
 
     if (selected != null) {
       if (kIsWeb) {
-        // Lecture spécifique pour le Web
         var bytes = await selected.readAsBytes();
         setState(() {
           _webImage = bytes;
-          _imageFile = File(selected.path); // Juste pour la référence
         });
       } else {
-        // Lecture pour Mobile
         setState(() {
           _imageFile = File(selected.path);
         });
@@ -45,25 +47,21 @@ class _AddProductScreenState extends State<AddProductScreen> {
 
   Future<void> _submitProduct() async {
     if ((_webImage == null && _imageFile == null) || _nameController.text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Image ou nom manquant")));
+      _showSnackBar("Veuillez choisir une photo et un nom", Colors.orange);
       return;
     }
 
     setState(() => _isLoading = true);
 
     try {
-      var request = http.MultipartRequest('POST', Uri.parse("http://10.151.54.5/taf/add_product.php"));
+      var request = http.MultipartRequest('POST', Uri.parse("http://$_serverIp/taf/add_product.php"));
       request.fields['name'] = _nameController.text;
       request.fields['price'] = _priceController.text;
       request.fields['description'] = _descController.text;
 
-      // ENVOI DE L'IMAGE
+      // Envoi de l'image (Gestion Web vs Mobile)
       if (kIsWeb) {
-        request.files.add(http.MultipartFile.fromBytes(
-          'image',
-          _webImage!,
-          filename: 'upload.jpg',
-        ));
+        request.files.add(http.MultipartFile.fromBytes('image', _webImage!, filename: 'upload.jpg'));
       } else {
         request.files.add(await http.MultipartFile.fromPath('image', _imageFile!.path));
       }
@@ -71,52 +69,89 @@ class _AddProductScreenState extends State<AddProductScreen> {
       var streamedResponse = await request.send();
       var response = await http.Response.fromStream(streamedResponse);
 
-      // LOG POUR DÉBOGUER (Regardez votre console si ça rate)
-      print("Réponse du serveur: ${response.body}");
-
       final data = json.decode(response.body);
       if (data['status'] == "success") {
+        _showSnackBar("Produit ajouté avec succès !", Colors.green);
         Navigator.pop(context);
+      } else {
+        _showSnackBar("Erreur serveur : ${data['message']}", Colors.red);
       }
     } catch (e) {
-      print("Erreur: $e");
+      _showSnackBar("Erreur de connexion. Vérifiez l'IP.", Colors.red);
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  void _showSnackBar(String msg, Color color) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg), backgroundColor: color));
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text("Ajouter un produit"), backgroundColor: Colors.green),
+      appBar: AppBar(
+        title: const Text("Ajouter un produit"),
+        backgroundColor: Colors.orange[800],
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
           children: [
-            // AFFICHAGE DE L'APERÇU
+            // --- ZONE CLIQUEABLE POUR CHOISIR L'IMAGE ---
             GestureDetector(
-              onTap: _pickImage,
+              onTap: _pickImage, // CLIC ICI -> OUVRE L'ORDINATEUR
               child: Container(
-                height: 200,
+                height: 250,
                 width: double.infinity,
-                decoration: BoxDecoration(color: Colors.grey[200], borderRadius: BorderRadius.circular(10)),
+                decoration: BoxDecoration(
+                  color: Colors.grey[200],
+                  borderRadius: BorderRadius.circular(15),
+                  border: Border.all(color: Colors.orange, width: 2),
+                ),
                 child: _webImage != null || _imageFile != null
                     ? ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(13),
                   child: kIsWeb
-                      ? Image.memory(_webImage!, fit: BoxFit.cover) // SOLUTION WEB
-                      : Image.file(_imageFile!, fit: BoxFit.cover), // SOLUTION MOBILE
+                      ? Image.memory(_webImage!, fit: BoxFit.cover)
+                      : Image.file(_imageFile!, fit: BoxFit.cover),
                 )
-                    : const Icon(Icons.add_a_photo, size: 50),
+                    : const Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.add_photo_alternate_outlined, size: 70, color: Colors.orange),
+                    SizedBox(height: 10),
+                    Text(
+                      "CLIQUEZ ICI POUR CHOISIR UNE PHOTO",
+                      style: TextStyle(color: Colors.orange, fontWeight: FontWeight.bold),
+                    ),
+                  ],
+                ),
               ),
             ),
+            const SizedBox(height: 30),
+            TextField(
+              controller: _nameController,
+              decoration: const InputDecoration(labelText: "Nom du produit", border: OutlineInputBorder()),
+            ),
             const SizedBox(height: 20),
-            TextField(controller: _nameController, decoration: const InputDecoration(labelText: "Nom")),
-            TextField(controller: _priceController, decoration: const InputDecoration(labelText: "Prix")),
+            TextField(
+              controller: _priceController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: "Prix (F CFA)", border: OutlineInputBorder()),
+            ),
             const SizedBox(height: 30),
             _isLoading
                 ? const CircularProgressIndicator()
-                : ElevatedButton(onPressed: _submitProduct, child: const Text("Enregistrer")),
+                : SizedBox(
+              width: double.infinity,
+              height: 55,
+              child: ElevatedButton(
+                onPressed: _submitProduct,
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.orange[800]),
+                child: const Text("ENREGISTRER LE PRODUIT", style: TextStyle(color: Colors.white, fontSize: 16)),
+              ),
+            ),
           ],
         ),
       ),

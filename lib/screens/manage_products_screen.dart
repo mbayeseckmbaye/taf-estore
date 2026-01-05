@@ -11,7 +11,6 @@ class ManageProductsScreen extends StatefulWidget {
 
 class _ManageProductsScreenState extends State<ManageProductsScreen> {
   List<dynamic> _products = [];
-  bool _isLoading = true;
 
   @override
   void initState() {
@@ -19,58 +18,87 @@ class _ManageProductsScreenState extends State<ManageProductsScreen> {
     _fetchProducts();
   }
 
-  // Charger les produits
+  // Récupérer la liste des produits
   Future<void> _fetchProducts() async {
-    try {
-      final response = await http.get(Uri.parse("http://10.151.54.5/taf/get_products.php"));
-      if (response.statusCode == 200) {
-        setState(() {
-          _products = json.decode(response.body);
-          _isLoading = false;
-        });
-      }
-    } catch (e) {
-      setState(() => _isLoading = false);
+    final response = await http.get(Uri.parse("http://10.151.53.123/taf/get_products.php"));
+    if (response.statusCode == 200) {
+      setState(() {
+        _products = json.decode(response.body);
+      });
     }
   }
 
-  // Supprimer un produit
+  // Fonction pour supprimer un produit
   Future<void> _deleteProduct(String id) async {
-    try {
-      final response = await http.post(
-        Uri.parse("http://10.151.54.5/taf/delete_product.php"),
-        body: {"id": id},
-      );
-      final data = json.decode(response.body);
-      if (data['status'] == "success") {
-        _fetchProducts(); // Rafraîchir la liste
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Produit supprimé")));
-      }
-    } catch (e) {
-      print("Erreur suppression: $e");
+    final response = await http.post(
+      Uri.parse("http://10.151.53.123/taf/delete_product.php"),
+      body: {"id": id},
+    );
+    if (json.decode(response.body)['status'] == "success") {
+      _fetchProducts(); // Rafraîchir la liste
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Produit supprimé")));
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text("Gérer les Produits"), backgroundColor: Colors.orange),
-      body: _isLoading
+      appBar: AppBar(
+        title: const Text("Gérer les Produits"),
+        backgroundColor: Colors.orange[800],
+      ),
+      body: _products.isEmpty
           ? const Center(child: CircularProgressIndicator())
           : ListView.builder(
         itemCount: _products.length,
         itemBuilder: (context, index) {
-          final product = _products[index];
-          return ListTile(
-            leading: Image.network(product['image_url'], width: 50, height: 50, fit: BoxFit.cover, errorBuilder: (c, e, s) => const Icon(Icons.image)),
-            title: Text(product['name']),
-            subtitle: Text("${product['price']} FCFA"),
-            trailing: IconButton(
-              icon: const Icon(Icons.delete, color: Colors.red),
-              onPressed: () => _deleteProduct(product['id'].toString()),
+          final p = _products[index];
+          return Card(
+            margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            child: ListTile(
+              leading: Image.network(p['image_url'], width: 50, errorBuilder: (c, e, s) => const Icon(Icons.image)),
+              title: Text(p['name']),
+              subtitle: Text("${p['price']} F CFA"),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.edit, color: Colors.blue),
+                    onPressed: () {
+                      // Ici vous pouvez ouvrir une page de modification
+                    },
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.delete, color: Colors.red),
+                    onPressed: () {
+                      _showDeleteDialog(p['id'].toString());
+                    },
+                  ),
+                ],
+              ),
             ),
           );
         },
+      ),
+    );
+  }
+
+  void _showDeleteDialog(String id) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text("Confirmation"),
+        content: const Text("Voulez-vous vraiment supprimer ce produit ?"),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text("Annuler")),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context);
+              _deleteProduct(id);
+            },
+            child: const Text("Supprimer", style: TextStyle(color: Colors.red)),
+          ),
+        ],
       ),
     );
   }

@@ -27,7 +27,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
     try {
       final response = await http.post(
-        Uri.parse("http://10.151.54.5/taf/register.php"),
+        Uri.parse("http://172.27.1.60/taf/register.php"),
         body: {
           "email": _emailController.text.trim(),
           "password": _passwordController.text,

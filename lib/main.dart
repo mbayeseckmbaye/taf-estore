@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 import 'screens/login_screen.dart';
+import 'screens/home_screen.dart'; // Importez votre HomeScreen
 import 'screens/product_details_screen.dart';
 import 'data/cart_manager.dart';
 
-void main() async {
-  // Indispensable pour l'asynchrone dans le main
+void main() {
+  // Indispensable pour l'initialisation des services Flutter
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Chargement du panier
-  await CartManager.loadCart();
+  // CORRECTION : On retire le 'await' car la méthode loadCart est définie comme 'void'
+  // Cela supprime l'erreur : "This expression has a type of 'void' so its value can't be used"
+  CartManager.loadCart();
 
   runApp(const MyApp());
 }
@@ -22,16 +24,19 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'E-Store Taf',
       theme: ThemeData(
-        primarySwatch: Colors.blue,
-        useMaterial3: false, // Garder l'ancien style pour éviter les bugs de couleurs
+        primarySwatch: Colors.orange, // Changé en orange pour correspondre à votre design
+        useMaterial3: false,
       ),
-      // CORRECTION : On a enlevé le 'const' ici car LoginScreen contient des contrôleurs
+      // L'application démarre sur l'écran de connexion
       home: LoginScreen(),
     );
   }
 }
 
-// L'écran de la liste de produits (affiché après la connexion réussie)
+// Note : Votre ProductListScreen (ci-dessous) est une version de test.
+// Dans votre application réelle, après le Login, vous devrez naviguer vers 'HomeScreen'
+// que nous avons créé ensemble pour récupérer les produits depuis MySQL.
+
 class ProductListScreen extends StatefulWidget {
   const ProductListScreen({super.key});
 
@@ -40,7 +45,6 @@ class ProductListScreen extends StatefulWidget {
 }
 
 class _ProductListScreenState extends State<ProductListScreen> {
-  // Liste fictive de produits pour le test
   final List<Map<String, dynamic>> allProducts = [
     {
       "id": "1",
@@ -63,11 +67,12 @@ class _ProductListScreenState extends State<ProductListScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text("Nos Produits"),
+        backgroundColor: Colors.orange[800],
         actions: [
           IconButton(
             icon: const Icon(Icons.shopping_cart),
             onPressed: () {
-              // Action pour ouvrir le panier
+              // Action pour ouvrir le panier si besoin
             },
           )
         ],

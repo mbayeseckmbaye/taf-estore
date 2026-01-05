@@ -1,60 +1,27 @@
 import 'package:flutter/material.dart';
-import 'add_product_screen.dart'; // Pour ajouter des produits avec photo
+import 'admin_orders_screen.dart';
+import 'manage_products_screen.dart'; // Assurez-vous que ce fichier existe
+import 'add_product_screen.dart';    // Assurez-vous que ce fichier existe
 import 'login_screen.dart';
 
 class AdminScreen extends StatelessWidget {
   const AdminScreen({super.key});
-
-  // Fonction pour créer les boutons du menu admin
-  Widget _adminCard(BuildContext context, String title, IconData icon, Color color, VoidCallback onTap) {
-    return InkWell(
-      onTap: onTap,
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(15),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.grey.withOpacity(0.3),
-              blurRadius: 5,
-              offset: const Offset(0, 3),
-            )
-          ],
-          border: Border.all(color: color.withOpacity(0.5)),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 45, color: color),
-            const SizedBox(height: 10),
-            Text(
-              title,
-              style: TextStyle(fontWeight: FontWeight.bold, color: color, fontSize: 14),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.grey[100],
       appBar: AppBar(
-        title: const Text("Tableau de Bord Admin"),
-        backgroundColor: Colors.redAccent,
-        centerTitle: true,
+        title: const Text("Tableau de Bord Admin",
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        backgroundColor: Colors.blueGrey[900],
         actions: [
-          // Bouton de déconnexion sécurisé
           IconButton(
-            icon: const Icon(Icons.logout),
+            icon: const Icon(Icons.logout, color: Colors.white),
             onPressed: () {
-              Navigator.pushAndRemoveUntil(
-                context,
-                MaterialPageRoute(builder: (context) => const LoginScreen()),
-                    (route) => false,
+              Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(builder: (context) => const LoginScreen())
               );
             },
           )
@@ -65,40 +32,54 @@ class AdminScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              "Gestion de la boutique",
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 20),
+            const Text("Bienvenue, Admin",
+                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 10),
+            const Text("Gérez votre boutique en un clic",
+                style: TextStyle(color: Colors.grey)),
+            const SizedBox(height: 30),
+
             Expanded(
               child: GridView.count(
-                crossAxisCount: 2, // 2 colonnes
-                crossAxisSpacing: 20,
-                mainAxisSpacing: 20,
+                crossAxisCount: 2,
+                crossAxisSpacing: 15,
+                mainAxisSpacing: 15,
                 children: [
-                  // 1. AJOUTER PRODUIT
-                  _adminCard(context, "Ajouter Produit", Icons.add_a_photo, Colors.green, () {
-                    Navigator.push(
+                  // 1. ANCIENNE FONCTION : GÉRER LES PRODUITS
+                  _adminTile(
                       context,
-                      MaterialPageRoute(builder: (context) => const AddProductScreen()),
-                    );
-                  }),
+                      "Produits",
+                      Icons.inventory_2,
+                      Colors.orange,
+                          () => Navigator.push(context, MaterialPageRoute(builder: (context) => const ManageProductsScreen()))
+                  ),
 
-                  // 2. GÉRER PRODUITS (Modifier/Supprimer)
-                  _adminCard(context, "Gérer Produits", Icons.inventory_2, Colors.orange, () {
-                    // Nous créerons ManageProductsScreen juste après
-                    _showInfo(context, "Page de gestion en cours de création");
-                  }),
+                  // 2. ANCIENNE FONCTION : AJOUTER UN PRODUIT
+                  _adminTile(
+                      context,
+                      "Ajouter",
+                      Icons.add_business,
+                      Colors.green,
+                          () => Navigator.push(context, MaterialPageRoute(builder: (context) => const AddProductScreen()))
+                  ),
 
-                  // 3. COMMANDES
-                  _adminCard(context, "Commandes", Icons.shopping_cart_checkout, Colors.blue, () {
-                    _showInfo(context, "Liste des commandes clients");
-                  }),
+                  // 3. NOUVELLE FONCTION : COMMANDES CLIENTS
+                  _adminTile(
+                      context,
+                      "Commandes",
+                      Icons.delivery_dining,
+                      Colors.blue,
+                          () => Navigator.push(context, MaterialPageRoute(builder: (context) => const AdminOrdersScreen()))
+                  ),
 
-                  // 4. CLIENTS
-                  _adminCard(context, "Liste Clients", Icons.people_alt, Colors.purple, () {
-                    _showInfo(context, "Affichage des comptes clients");
-                  }),
+                  // 4. STATISTIQUES (OPTIONNEL)
+                  _adminTile(
+                      context,
+                      "Analyses",
+                      Icons.bar_chart,
+                      Colors.purple,
+                          () { /* Votre future fonction stats */ }
+                  ),
                 ],
               ),
             ),
@@ -108,10 +89,32 @@ class AdminScreen extends StatelessWidget {
     );
   }
 
-  // Petite aide pour afficher un message si la page n'est pas encore prête
-  void _showInfo(BuildContext context, String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: Colors.blueGrey),
+  // Widget personnalisé pour les boutons du menu
+  Widget _adminTile(BuildContext context, String label, IconData icon, Color color, VoidCallback action) {
+    return InkWell(
+      onTap: action,
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(color: color.withOpacity(0.1), blurRadius: 10, offset: const Offset(0, 5))
+          ],
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(15),
+              decoration: BoxDecoration(color: color.withOpacity(0.1), shape: BoxShape.circle),
+              child: Icon(icon, color: color, size: 40),
+            ),
+            const SizedBox(height: 15),
+            Text(label, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+          ],
+        ),
+      ),
     );
   }
 }
